@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="theme-color" content="#111111"><link rel="manifest" href="manifest.json"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>House Walk — Angle Prototype</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111;color:#eee;font:16px system-ui,Segoe UI,Arial}
+main{max-width:1100px;margin:auto;padding:16px}
+h1{margin:0 0 4px;font-size:22px}p{color:#bbb;margin:4px 0 12px}
+#stage{position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:16/9;max-height:72vh}
+video{position:absolute;width:100%;height:100%;object-fit:contain;background:#000;opacity:0;transition:opacity .25s ease;pointer-events:none}
+video.active{opacity:1}
+#hud{position:absolute;left:12px;top:12px;background:#0009;padding:7px 10px;border-radius:8px;font-size:13px}
+#help{position:absolute;bottom:10px;left:10px;right:10px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#help span{background:#0009;border:1px solid #ffffff26;padding:6px 9px;border-radius:8px;font-size:12px}
+section{margin-top:14px;padding:14px;background:#202020;border-radius:12px}
+input{max-width:100%;margin:4px;color:#ddd}button{padding:9px 13px;border-radius:8px;border:0;background:#3a3a3a;color:white;margin:4px}
+#status{font-size:13px;color:#aaa} .small{font-size:12px;color:#999}
+</style></head>
+<body><main>
+<h1>House Walk — controller angle prototype</h1>
+<p>Load your recorded views below. This prototype switches between footage with a short crossfade. It is not true 3D movement yet.</p>
+<div id="stage">
+<video id="middle" playsinline loop muted></video><video id="down" playsinline loop muted></video>
+<div id="hud">View: Middle · Controller: waiting</div>
+<div id="help"><span>Right stick: look / switch views</span><span>LB / RB: previous / next</span><span>A: play/pause</span><span>B: stop</span></div>
+</div>
+<section>
+<b>Attach source videos</b><br>
+<label>Middle view (4929): <input id="midfile" type="file" accept="video/*"></label><br>
+<label>Looking down (4930): <input id="downfile" type="file" accept="video/*"></label><br>
+<div class="small">Select the two clips from your device to load them into this prototype.</div>
+<button id="play">Play / pause</button><button id="prev">Previous view</button><button id="next">Next view</button>
+<p id="status">No footage loaded. Upload both clips to begin.</p>
+</section>
+</main>
+<script>
+const mid=document.getElementById('middle'), down=document.getElementById('down'), hud=document.getElementById('hud'), status=document.getElementById('status');
+let current=0, loaded=[false,false], urls=[null,null], lastButtons=[], lastSwitch=0;
+function setView(n){
+ n=(n+2)%2;if(n===current&&loaded[n])return;
+ current=n; mid.classList.toggle('active',n===0);down.classList.toggle('active',n===1);
+ hud.textContent='View: '+(n===0?'Middle':'Looking down')+' · Controller: '+(navigator.getGamepads().some(Boolean)?'connected':'waiting');
+ if(loaded[n]){(n===0?mid:down).play().catch(()=>{});}
+ status.textContent='Current view: '+(n===0?'Middle':'Looking down')+(loaded[n]?' — loaded':' — waiting for clip');
+}
+function loadFile(input,video,index){
+ input.addEventListener('change',()=>{
+  const f=input.files[0];if(!f)return;
+  if(urls[index])URL.revokeObjectURL(urls[index]);
+  urls[index]=URL.createObjectURL(f);video.src=urls[index];video.load();loaded[index]=true;
+  video.play().catch(()=>{});setView(current);
+  status.textContent=(index===0?'Middle view':'Down view')+' loaded: '+f.name;
+ });
+}
+loadFile(document.getElementById('midfile'),mid,0);loadFile(document.getElementById('downfile'),down,1);
+function toggle(){const v=current===0?mid:down;if(v.paused)v.play().catch(()=>{});else v.pause();}
+function next(){setView(current+1)} function prev(){setView(current-1)}
+document.getElementById('play').onclick=toggle;document.getElementById('next').onclick=next;document.getElementById('prev').onclick=prev;
+function loop(){
+ const gps=navigator.getGamepads?navigator.getGamepads():[];
+ const gp=[...gps].find(Boolean);
+ if(gp){
+  hud.textContent='View: '+(current===0?'Middle':'Looking down')+' · Controller connected';
+  if(gp.buttons[4]?.pressed&&!lastButtons[4])prev();
+  if(gp.buttons[5]?.pressed&&!lastButtons[5])next();
+  if(gp.buttons[0]?.pressed&&!lastButtons[0])toggle();
+  if(gp.buttons[1]?.pressed&&!lastButtons[1]){mid.pause();down.pause();}
+  const x=gp.axes[2]||0,y=gp.axes[3]||0, now=Date.now();
+  if(now-lastSwitch>450){if(y>.65&&current===0){setView(1);lastSwitch=now;}else if(y<-.65&&current===1){setView(0);lastSwitch=now;}else if(x>.75&&current===0){setView(1);lastSwitch=now;}else if(x<-.75&&current===1){setView(0);lastSwitch=now;}}
+  lastButtons=gp.buttons.map(b=>b.pressed);
+ } else lastButtons=[];
+ requestAnimationFrame(loop);
+}
+loop();
+</script><script>if("serviceWorker" in navigator){navigator.serviceWorker.register("./sw.js").catch(()=>{});}</script></body></html>

@@ -1,0 +1,11 @@
+{
+  "name": "House Walk",
+  "short_name": "House Walk",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "description": "Controller-driven walkthrough of recorded home camera views.",
+  "orientation": "landscape",
+  "icons": []
+}
